@@ -2,8 +2,10 @@
 import pandas as pd
 
 from boxbox.data_loader import load_data
-from boxbox.analysis import calculate_tyre_degradation
-
+from boxbox.analysis import(
+    calculate_tyre_degradation, 
+    calculate_pit_stop_counts
+    )
 
 def test_tyre_degradation():
     """
@@ -35,5 +37,33 @@ def test_tyre_degradation():
     print(results.head(10))
 
 
+
+def test_pit_stop_counts():
+    """
+    Test pit-stop counts
+
+    """
+    df = load_data(
+         "data/raw/2026_australian_gp/session_laptimes.json"
+       )
+    results = calculate_pit_stop_counts(df)
+
+
+    # Check that the result contains pit-stop counts
+
+
+    assert not results.empty
+    assert "drv" in results.columns
+    assert "pit_stops" in results.columns
+
+    # Check the total number of recorded pit entries
+
+    assert results["pit_stops"].sum() == 33
+    print("Pit-stop count test passed!")
+    print(results.to_string(index=False))
+
+
+
 if __name__ == "__main__":
     test_tyre_degradation()
+    test_pit_stop_counts()

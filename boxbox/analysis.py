@@ -67,3 +67,20 @@ def calculate_tyre_degradation(df,max_lap_time = 100, min_observations = 8):
     ].copy()
 
     return reliable_tyre_ages
+
+
+
+def calculate_pit_stop_counts(df):
+    """
+    Count recorded pit entries for each driver
+    """
+
+    pit_entries = df[df["pin"] != "None"]
+
+    pit_stop_counts = (
+        pit_entries.groupby("drv")
+        .size()
+        .reset_index(name = "pit_stops")
+        .sort_values(by ="pit_stops", ascending= False)
+    )
+    return pit_stop_counts
