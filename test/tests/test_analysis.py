@@ -4,7 +4,8 @@ import pandas as pd
 from boxbox.data_loader import load_data
 from boxbox.analysis import(
     calculate_tyre_degradation, 
-    calculate_pit_stop_counts
+    calculate_pit_stop_counts,
+    calculate_tyre_strategy
     )
 
 def test_tyre_degradation():
@@ -64,6 +65,42 @@ def test_pit_stop_counts():
 
 
 
+
+def test_tyre_strategy():
+    """
+    Test tyre strategy analysis
+    """
+    df = load_data(
+        "data/raw/2026_australian_gp/session_laptimes.json"
+    )
+
+    results = calculate_tyre_strategy(df)
+
+    assert not results.empty
+
+     # Check the expected columns
+    assert "drv" in results.columns
+    assert "stint" in results.columns
+    assert "compound" in results.columns
+    assert "first_lap" in results.columns
+    assert "last_lap" in results.columns
+    assert "recorded_laps" in results.columns
+
+
+    # Check that the first lap is not after the last lap
+
+    assert (results["first_lap"] <= results["last_lap"]).all()
+
+
+    # Check that recorded laps are positive
+
+
+    assert (results["recorded_laps"] > 0).all()
+
+    print("Tyre strategy test passed")
+    print(results.head(15).to_string(index=False))
+
 if __name__ == "__main__":
     test_tyre_degradation()
     test_pit_stop_counts()
+    test_tyre_strategy()

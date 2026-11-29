@@ -84,3 +84,24 @@ def calculate_pit_stop_counts(df):
         .sort_values(by ="pit_stops", ascending= False)
     )
     return pit_stop_counts
+
+def calculate_tyre_strategy(df):
+    """
+    Summarize tyre strategy by driver and stint
+
+    """
+    tyre_strategy = (
+        df.groupby(["drv","stint","compound"])
+        .agg(
+            first_lap = ("lap", "min"),
+            last_lap = ("lap", "max"),
+            recorded_laps = ("lap","count")
+
+        )
+        .reset_index()
+        .sort_values(by=["drv","stint"])
+
+
+ 
+   )
+    return tyre_strategy
