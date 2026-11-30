@@ -246,3 +246,196 @@ def calculate_tyre_strategy(df):
  
    )
     return tyre_strategy
+
+
+
+def _prepare_sector_data(df, sector):
+    """
+    Prepare valid observations for one sector independently.
+
+    Missing sector times are excluded. Invalid non-missing values
+    and non-positive or infinite times are handled explicitly.
+    """
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("Input must be a pandas DataFrame.")
+
+    sector = str(sector).strip().lower()
+
+    if sector not in {"s1", "s2", "s3"}:
+        raise ValueError("sector must be one of: 's1', 's2', 's3'.")
+
+    required_columns = {"drv", sector}
+    missing_columns = required_columns - set(df.columns)
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing required columns: {sorted(missing_columns)}"
+        )
+
+    result = df.copy(deep=True)
+    raw_time = result[sector]
+
+    numeric_time = pd.to_numeric(raw_time, errors="coerce")
+
+    missing_markers = (
+        raw_time.astype("string")
+        .str.strip()
+        .str.lower()
+        .isin({"none", "nan", "null", "", "na", "n/a"})
+    )
+
+    invalid_values = (
+        raw_time.notna()
+        & numeric_time.isna()
+        & ~missing_markers
+    )
+
+    if invalid_values.any():
+        examples = raw_time[invalid_values].unique()[:5]
+        raise ValueError(
+            f"Invalid {sector} values: {examples}"
+        )
+
+    result[sector] = numeric_time
+
+    valid_rows = (
+        result["drv"].notna()
+        & result["drv"].astype("string").str.strip().ne("")
+        & result[sector].notna()
+        & np.isfinite(result[sector])
+        & result[sector].gt(0)
+    )
+
+    return result.loc[valid_rows].copy()
+
+
+def calculate_average_sector_time(df, sector):
+    """Calculate average sector time for each driver."""
+    valid_df = _prepare_sector_data(df, sector)
+    sector = sector.strip().lower()
+
+    return (
+        valid_df.groupby("drv")[sector]
+        .mean()
+        .sort_values(ascending=True)
+    )
+
+
+def calculate_fastest_sector(df, sector):
+    """
+    Return all records tied for the fastest individual sector time.
+    """
+    valid_df = _prepare_sector_data(df, sector)
+    sector = sector.strip().lower()
+
+    if valid_df.empty:
+        raise ValueError(f"No valid {sector} observations available.")
+
+    fastest_time = valid_df[sector].min()
+
+    result_columns = [
+        column for column in
+        ["drv", "team", "lap", "compound", "stint", sector]
+        if column in valid_df.columns
+    ]
+
+    return (
+        valid_df.loc[
+            valid_df[sector].eq(fastest_time),
+            result_columns
+        ]
+        .sort_values(
+            ["drv", "lap"] if "lap" in result_columns else ["drv"]
+        )
+        .reset_index(drop=True)
+    )
+
+
+def calculate_sector_ranking(df, sector, min_laps=1):
+    """
+    Rank drivers by average sector time.
+
+    Drivers need at least min_laps valid observations.
+    Tied averages receive the same rank.
+    """
+    if min_laps < 1:
+        raise ValueError("min_laps must be at least 1.")
+
+    valid_df = _prepare_sector_data(df, sector)
+    sector = sector.strip().lower()
+
+    ranking = (
+        valid_df.groupby("drv")[sector]
+        .agg(["mean", "count"])
+        .rename(columns={
+            "mean": "sector_time",
+            "count": "lap_count"
+        })
+    )
+
+    ranking = ranking[
+        ranking["lap_count"] >= min_laps
+    ].copy()
+
+    if ranking.empty:
+        raise ValueError(
+            "No drivers meet the minimum sector observation requirement."
+        )
+
+    ranking["rank"] = ranking["sector_time"].rank(
+        method="min",
+        ascending=True
+    ).astype(int)
+
+    return (
+        ranking.reset_index()
+        [["rank", "drv", "sector_time", "lap_count"]]
+        .sort_values(["rank", "drv"])
+        .reset_index(drop=True)
+    )
+
+
+def calculate_sector_consistency(df, sector, min_laps=2):
+    """
+    Calculate sample standard deviation of sector times.
+
+    Lower standard deviation means more consistent sector performance.
+    """
+    if min_laps < 2:
+        raise ValueError("min_laps must be at least 2.")
+
+    valid_df = _prepare_sector_data(df, sector)
+    sector = sector.strip().lower()
+
+    statistics = valid_df.groupby("drv")[sector].agg(
+        ["std", "count"]
+    )
+
+    consistency = statistics["std"].where(
+        statistics["count"] >= min_laps
+    )
+
+    return consistency.sort_values(ascending=True)
+
+
+def calculate_sector_statistics(df, sector):
+    """
+    Calculate mean, standard deviation, minimum, maximum
+    and observation count for each driver in one sector.
+    """
+    valid_df = _prepare_sector_data(df, sector)
+    sector = sector.strip().lower()
+
+    statistics = (
+        valid_df.groupby("drv")[sector]
+        .agg(["mean", "std", "min", "max", "count"])
+        .rename(columns={
+            "mean": "average",
+            "std": "consistency",
+            "min": "fastest",
+            "max": "slowest",
+            "count": "observation_count"
+        })
+    )
+
+    return statistics.sort_values("average", ascending=True)
