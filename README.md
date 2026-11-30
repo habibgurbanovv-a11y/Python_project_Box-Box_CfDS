@@ -47,6 +47,7 @@ box-box/
 ├── app.py
 ├── requirements.txt
 ├── README.md
+├── .gitignore
 │
 ├── boxbox/
 │   ├── __init__.py
@@ -59,16 +60,29 @@ box-box/
 │
 ├── data/
 │   ├── raw/
-│   │   └── 2026_australian_gp/
-│   │       └── session_laptimes.json
+│   │   ├── 2026_australian_gp/
+│   │   │   └── session_laptimes.json
+│   │   └── sample_laps.csv
+│   │
 │   └── processed/
+│       ├── driver_average_lap_times.png
+│       ├── tyre_degradation_by_compound.png
+│       └── tyre_strategy_timeline.png
 │
 ├── test/
 │   └── tests/
+│       ├── test_analysis.py
+│       ├── test_data_loader.py
+│       ├── test_data_validation.py
+│       ├── test_driver_analysis.py
+│       ├── test_lap_quality.py
+│       ├── test_preprocessing.py
+│       ├── test_sector_analysis.py
+│       └── test_team_analysis.py
 │
-├── notebooks/
-│
-└── run_tyre_analysis.py
+├── run_pitstop_inspection.py
+├── run_tyre_analysis.py
+└── run_tyre_strategy.py
 ```
 
 ## 4. Technologies Used
@@ -77,11 +91,8 @@ box-box/
 - Pandas
 - NumPy
 - Matplotlib
-- Seaborn
-- SciPy
-- Plotly
 - Streamlit
-- Jupyter Notebook
+- Plotly
 
 ## 5. Installation
 
@@ -99,11 +110,13 @@ python -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the dependencies:
+Install the project dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
+
+The required library versions are specified in `requirements.txt`.
 
 ## 6. Running the Application
 
@@ -164,6 +177,8 @@ Average lap times are grouped by tyre compound and tyre age.
 
 Groups with fewer than eight observations are excluded from the displayed degradation analysis.
 
+These results represent observed lap-time patterns and are not a pure measurement of physical tyre wear.
+
 ### Tyre Strategy
 
 Tyre strategies are summarized by driver and stint, including the compound used and the first and last recorded laps.
@@ -190,13 +205,10 @@ The project includes automated tests for:
 
 The latest verified test run completed **90 automated tests successfully**.
 
-To execute the test files:
+To execute the complete test suite:
 
 ```bash
-for file in test/tests/test_*.py; do
-    echo "Running $file"
-    PYTHONPATH=. python "$file" || exit 1
-done
+python -m unittest discover -s test/tests -v
 ```
 
 ## 10. Limitations
