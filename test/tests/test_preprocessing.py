@@ -6,7 +6,8 @@ from boxbox.preprocessing import (
     normalize_missing_values,
     convert_numeric_columns,
     convert_boolean_columns,
-    preprocess_race_data,
+    preserve_track_status,
+    preprocess_race_data
 )
 
 
@@ -25,6 +26,10 @@ class TestPreprocessing(unittest.TestCase):
             "pb": ["True", "False", "None"],
             "ms1": ["000100111", "111100110", "001311011"],
             "delR": ["None", "TRACK LIMITS", "None"],
+            "iacc": [True, False, True],
+            "ff1G": [False, False, True],
+            "del": ["False", "True", "None"],
+            "status": [1, 16, 671],
         })
 
     def test_normalize_missing_values(self):
@@ -94,7 +99,24 @@ class TestPreprocessing(unittest.TestCase):
         preprocess_race_data(self.df)
 
         pd.testing.assert_frame_equal(self.df, original)
+    def test_all_quality_flags_are_nullable_booleans(self):
+        result = preprocess_race_data(self.df)
 
+        for column in ["pb", "del", "ff1G", "iacc"]:
+            self.assertEqual(str(result[column].dtype), "boolean")
+
+        self.assertTrue(pd.isna(result.loc[2, "del"]))
+
+    def test_track_status_is_preserved_as_string(self):
+        result = preprocess_race_data(self.df)
+
+        self.assertEqual(str(result["status"].dtype), "string")
+        self.assertEqual(
+            result["status"].tolist(),
+            ["1", "16", "671"]
+        )
 
 if __name__ == "__main__":
     unittest.main()
+
+
